@@ -20,7 +20,6 @@ NAMESPACES: dict[str, str] = {
 # Post types to skip entirely
 IGNORED_POST_TYPES: frozenset[str] = frozenset(
     {
-        "attachment",
         "nav_menu_item",
         "custom_css",
         "wp_navigation",
@@ -51,6 +50,7 @@ def parse_wordpress_xml(xml_path: str) -> dict[str, Any]:
         - ``site_description``: blog description
         - ``site_url``: blog URL
         - ``items``: list of page/post dicts
+        - ``attachments``: list of media attachment dicts
     """
     tree = etree.parse(xml_path)  # noqa: S320 – local file, not network input
     root = tree.getroot()
@@ -64,10 +64,24 @@ def parse_wordpress_xml(xml_path: str) -> dict[str, Any]:
     site_url = _text(channel.find("link"))
 
     items: list[dict[str, Any]] = []
+    attachments: list[dict[str, Any]] = []
 
     for item in channel.findall("item"):
         post_type = _text(item.find(_ns("post_type")))
         if post_type in IGNORED_POST_TYPES:
+            continue
+
+        if post_type == "attachment":
+            attachment_url = _text(item.find(_ns("attachment_url")))
+            if attachment_url:
+                attachments.append(
+                    {
+                        "slug": _text(item.find(_ns("post_name"))),
+                        "title": _text(item.find("title")),
+                        "url": attachment_url,
+                        "description": _text(item.find(_ns("encoded", ns="content"))),
+                    }
+                )
             continue
 
         status = _text(item.find(_ns("status")))
@@ -121,4 +135,5 @@ def parse_wordpress_xml(xml_path: str) -> dict[str, Any]:
         "site_description": site_description,
         "site_url": site_url,
         "items": items,
+        "attachments": attachments,
     }

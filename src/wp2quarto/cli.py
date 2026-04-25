@@ -34,6 +34,8 @@ def main() -> None:
               help="Repository name (used in README SSH instructions).")
 @click.option("--contact-email", default="info@example.com", show_default=True,
               help="Contact e-mail shown in the navbar.")
+@click.option("--download-media", is_flag=True, default=False,
+              help="Download media attachments from the original WordPress site into assets/images/.")
 def convert(
     xml_file: str,
     output: str,
@@ -41,6 +43,7 @@ def convert(
     github_org: str,
     repo: str,
     contact_email: str,
+    download_media: bool,
 ) -> None:
     """Convert XML_FILE (WordPress WXR export) into a Quarto site."""
     console.print(Panel(
@@ -59,10 +62,12 @@ def convert(
     items = parsed.get("items", [])
     pages = [i for i in items if i["type"] == "page"]
     posts = [i for i in items if i["type"] == "post"]
+    attachments = parsed.get("attachments", [])
     console.print(
         f"  [dim]Site:[/] {parsed['site_title']!r}  "
         f"[dim]Pages:[/] {len(pages)}  "
-        f"[dim]Posts:[/] {len(posts)}"
+        f"[dim]Posts:[/] {len(posts)}  "
+        f"[dim]Media:[/] {len(attachments)}"
     )
 
     # 2. Generate
@@ -75,6 +80,7 @@ def convert(
             github_org=github_org,
             repo=repo,
             contact_email=contact_email,
+            download_media=download_media,
         )
     except Exception as exc:  # noqa: BLE001
         console.print(f"[bold red]✗ Generation failed:[/] {exc}")

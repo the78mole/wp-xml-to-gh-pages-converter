@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from wp2quarto.converter import convert_html_to_markdown, make_description
+from wp2quarto.converter import convert_html_to_markdown, make_description, rewrite_media_urls
 
 
 def test_empty_input() -> None:
@@ -68,3 +68,42 @@ def test_make_description_truncated() -> None:
 def test_make_description_strips_markdown() -> None:
     desc = make_description("", "<h1>**Bold** heading</h1>")
     assert "**" not in desc
+
+
+# ---------------------------------------------------------------------------
+# rewrite_media_urls
+# ---------------------------------------------------------------------------
+
+
+def test_rewrite_media_urls_replaces_src() -> None:
+    html = '<img src="https://old.example.com/wp-content/uploads/2024/01/photo.jpg" alt="x">'
+    url_map = {"https://old.example.com/wp-content/uploads/2024/01/photo.jpg": "assets/images/photo.jpg"}
+    result = rewrite_media_urls(html, url_map)
+    assert "assets/images/photo.jpg" in result
+    assert "https://old.example.com" not in result
+
+
+def test_rewrite_media_urls_empty_map() -> None:
+    html = '<img src="https://old.example.com/image.jpg">'
+    assert rewrite_media_urls(html, {}) == html
+
+
+def test_rewrite_media_urls_multiple_occurrences() -> None:
+    url = "https://old.example.com/photo.jpg"
+    html = f'<img src="{url}"><a href="{url}">link</a>'
+    url_map = {url: "assets/images/photo.jpg"}
+    result = rewrite_media_urls(html, url_map)
+    assert result.count("assets/images/photo.jpg") == 2
+    assert url not in result
+
+
+def test_rewrite_media_urls_multiple_entries() -> None:
+    url1 = "https://old.example.com/img1.jpg"
+    url2 = "https://old.example.com/img2.png"
+    html = f'<img src="{url1}"><img src="{url2}">'
+    url_map = {url1: "assets/images/img1.jpg", url2: "assets/images/img2.png"}
+    result = rewrite_media_urls(html, url_map)
+    assert "assets/images/img1.jpg" in result
+    assert "assets/images/img2.png" in result
+    assert url1 not in result
+    assert url2 not in result

@@ -55,6 +55,18 @@ def _unwrap_builder_divs(html: str) -> str:
     return str(soup)
 
 
+def rewrite_media_urls(html: str, url_map: dict[str, str]) -> str:
+    """Replace media URLs in *html* according to *url_map*.
+
+    *url_map* maps original URL strings to replacement URL strings.
+    Replacement is performed as a literal string substitution so that
+    both ``src="..."`` attributes and bare URL occurrences are covered.
+    """
+    for original, replacement in url_map.items():
+        html = html.replace(original, replacement)
+    return html
+
+
 def convert_html_to_markdown(html: str) -> str:
     """Convert a WordPress HTML content blob to clean Markdown.
 

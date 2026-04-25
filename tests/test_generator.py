@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -169,3 +170,63 @@ def test_readme_created(generated: tuple[Path, list[str]]) -> None:
     assert "Formspree" in readme
     assert "testorg" in readme
     assert "testrepo" in readme
+
+
+# ---------------------------------------------------------------------------
+# Media URL rewriting (download_media=True, HTTP mocked)
+# ---------------------------------------------------------------------------
+
+_IMG_URL = "https://testblog.example.com/wp-content/uploads/2024/01/some-image.jpg"
+_IMG_BYTES = b"\xff\xd8\xff\xe0fake-jpeg"
+
+
+def _mock_urlopen(url: str) -> MagicMock:
+    from unittest.mock import MagicMock
+
+    response = MagicMock()
+    response.read.return_value = _IMG_BYTES
+    cm = MagicMock()
+    cm.__enter__ = MagicMock(return_value=response)
+    cm.__exit__ = MagicMock(return_value=False)
+    return cm
+
+
+@pytest.fixture()
+def generated_with_media(tmp_path: Path, wxr_path: Path) -> tuple[Path, list[str]]:
+    from unittest.mock import patch
+
+    parsed = parse_wordpress_xml(str(wxr_path))
+    out = tmp_path / "output"
+    with patch("wp2quarto.downloader.urllib.request.urlopen", side_effect=_mock_urlopen):
+        written = generate_site(
+            output_dir=str(out),
+            parsed=parsed,
+            site_url="https://testorg.github.io/testrepo",
+            github_org="testorg",
+            repo="testrepo",
+            contact_email="test@example.com",
+            download_media=True,
+        )
+    return out, written
+
+
+def test_media_asset_downloaded(generated_with_media: tuple[Path, list[str]]) -> None:
+    out, written = generated_with_media
+    assert (out / "assets" / "images" / "some-image.jpg").read_bytes() == _IMG_BYTES
+    assert "assets/images/some-image.jpg" in written
+
+
+def test_post_image_url_rewritten(generated_with_media: tuple[Path, list[str]]) -> None:
+    out, _ = generated_with_media
+    post_qmd = (out / "blog" / "posts" / "second-post" / "index.qmd").read_text(encoding="utf-8")
+    # Original WordPress URL must be gone
+    assert "testblog.example.com/wp-content/uploads" not in post_qmd
+    # Relative path for depth-3 file (blog/posts/{slug}/index.qmd)
+    assert "../../../assets/images/some-image.jpg" in post_qmd
+
+
+def test_original_url_untouched_without_download(generated: tuple[Path, list[str]]) -> None:
+    """Without download_media, the original URL is preserved verbatim."""
+    out, _ = generated
+    post_qmd = (out / "blog" / "posts" / "second-post" / "index.qmd").read_text(encoding="utf-8")
+    assert _IMG_URL in post_qmd

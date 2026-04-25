@@ -64,6 +64,47 @@ def test_attachment_ignored(wxr_file: Path) -> None:
     assert "attachment" not in types
 
 
+def test_attachments_extracted(wxr_file: Path) -> None:
+    result = parse_wordpress_xml(str(wxr_file))
+    attachments = result["attachments"]
+    assert len(attachments) == 1
+    att = attachments[0]
+    assert att["slug"] == "some-image"
+    assert att["title"] == "Some image"
+    assert att["url"] == "https://testblog.example.com/wp-content/uploads/2024/01/some-image.jpg"
+    assert att["description"] == "A beautiful photo"
+
+
+def test_attachment_without_url_not_extracted(tmp_path: Path) -> None:
+    """Attachment items missing wp:attachment_url should not appear in attachments."""
+    xml_content = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:wp="http://wordpress.org/export/1.2/"
+     xmlns:excerpt="http://wordpress.org/export/1.2/">
+  <channel>
+    <title>T</title><link>https://t.example.com</link><description>D</description>
+    <item>
+      <title>No URL attachment</title>
+      <wp:post_name>no-url</wp:post_name>
+      <wp:post_type>attachment</wp:post_type>
+      <wp:status>inherit</wp:status>
+      <wp:post_date>2024-01-01 00:00:00</wp:post_date>
+      <dc:creator>admin</dc:creator>
+      <content:encoded><![CDATA[]]></content:encoded>
+      <excerpt:encoded><![CDATA[]]></excerpt:encoded>
+    </item>
+  </channel>
+</rss>
+"""
+    p = tmp_path / "no_url.xml"
+    p.write_text(xml_content, encoding="utf-8")
+    result = parse_wordpress_xml(str(p))
+    assert result["attachments"] == []
+
+
 def test_invalid_xml_raises(tmp_path: Path) -> None:
     bad = tmp_path / "bad.xml"
     bad.write_text("<not valid xml", encoding="utf-8")

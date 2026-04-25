@@ -61,7 +61,7 @@ SAMPLE_WXR = """\
       <excerpt:encoded><![CDATA[]]></excerpt:encoded>
     </item>
 
-    <!-- Attachment – should be ignored -->
+    <!-- Attachment – should be extracted as media -->
     <item>
       <title>Some image</title>
       <wp:post_name>some-image</wp:post_name>
@@ -69,7 +69,8 @@ SAMPLE_WXR = """\
       <wp:status>inherit</wp:status>
       <wp:post_date>2024-01-05 00:00:00</wp:post_date>
       <dc:creator>admin</dc:creator>
-      <content:encoded><![CDATA[]]></content:encoded>
+      <wp:attachment_url>https://testblog.example.com/wp-content/uploads/2024/01/some-image.jpg</wp:attachment_url>
+      <content:encoded><![CDATA[A beautiful photo]]></content:encoded>
       <excerpt:encoded><![CDATA[]]></excerpt:encoded>
     </item>
 
@@ -95,7 +96,7 @@ SAMPLE_WXR = """\
       <wp:status>publish</wp:status>
       <wp:post_date>2024-03-01 08:00:00</wp:post_date>
       <dc:creator>jdoe</dc:creator>
-      <content:encoded><![CDATA[<p>Second article content.</p>]]></content:encoded>
+      <content:encoded><![CDATA[<p>Second article content.</p><img src="https://testblog.example.com/wp-content/uploads/2024/01/some-image.jpg" alt="Some image" />]]></content:encoded>
       <excerpt:encoded><![CDATA[]]></excerpt:encoded>
     </item>
   </channel>

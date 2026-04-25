@@ -9,7 +9,8 @@ from typing import Any
 
 import yaml
 
-from .converter import convert_html_to_markdown, make_description
+from .converter import convert_html_to_markdown, make_description, rewrite_media_urls
+from .downloader import download_attachments
 from .templates import (
     BLOG_INDEX_QMD,
     CONTACT_QMD,
@@ -118,8 +119,16 @@ def generate_site(
     github_org: str = "your-org",
     repo: str = "your-repo",
     contact_email: str = "info@example.com",
+    download_media: bool = False,
 ) -> list[str]:
     """Generate a complete Quarto site in *output_dir* from *parsed* WXR data.
+
+    When *download_media* is ``True`` the media attachments listed in
+    ``parsed["attachments"]`` are fetched from their original WordPress URLs
+    and stored under ``assets/images/`` in the output directory.  All
+    occurrences of those URLs in page/post content are rewritten to
+    depth-correct relative paths so images render correctly in the
+    generated site.
 
     Returns a list of paths that were written (relative to *output_dir*).
     """
@@ -133,6 +142,31 @@ def generate_site(
 
     year = date.today().year
     written: list[str] = []
+
+    # -----------------------------------------------------------------------
+    # Download media attachments (optional)
+    # -----------------------------------------------------------------------
+    # filename_map: {original_url: bare_filename}  (populated only when
+    # download_media is True and at least one download succeeds)
+    filename_map: dict[str, str] = {}
+    if download_media:
+        filename_map = download_attachments(
+            parsed.get("attachments", []),
+            out / "assets" / "images",
+        )
+        for filename in filename_map.values():
+            written.append(f"assets/images/{filename}")
+
+    def _url_map_for_depth(depth: int) -> dict[str, str]:
+        """Return a URL-rewrite map for a content file *depth* dirs from root.
+
+        depth=0 → root-level page  (assets/images/foo.jpg)
+        depth=3 → blog post        (../../../assets/images/foo.jpg)
+        """
+        if not filename_map:
+            return {}
+        prefix = "../" * depth + "assets/images/"
+        return {orig: prefix + fname for orig, fname in filename_map.items()}
 
     # -----------------------------------------------------------------------
     # Categorise items
@@ -229,9 +263,10 @@ def generate_site(
         elif filename == "datenschutz.qmd":
             _write(out / filename, DATENSCHUTZ_QMD)
         else:
-            md_body = convert_html_to_markdown(page["content_html"])
+            content_html = rewrite_media_urls(page["content_html"], _url_map_for_depth(0))
+            md_body = convert_html_to_markdown(content_html)
             fm: dict[str, Any] = {"title": page["title"]}
-            description = make_description(page["excerpt_html"], page["content_html"])
+            description = make_description(page["excerpt_html"], content_html)
             if description:
                 fm["description"] = description
             if filename == "index.qmd":
@@ -280,7 +315,10 @@ def generate_site(
         written.append("blog/index.qmd")
 
         for post in posts:
-            description = make_description(post["excerpt_html"], post["content_html"])
+            # Rewrite media URLs before generating description and body so
+            # both consistently use local paths.
+            content_html = rewrite_media_urls(post["content_html"], _url_map_for_depth(3))
+            description = make_description(post["excerpt_html"], content_html)
             fm = {
                 "title": post["title"],
                 "date": post["date"],
@@ -292,7 +330,7 @@ def generate_site(
             if post["author"]:
                 fm["author"] = post["author"]
 
-            md_body = convert_html_to_markdown(post["content_html"])
+            md_body = convert_html_to_markdown(content_html)
             content = _frontmatter(fm) + "\n" + md_body + "\n"
             post_path = out / "blog" / "posts" / post["slug"] / "index.qmd"
             _write(post_path, content)
