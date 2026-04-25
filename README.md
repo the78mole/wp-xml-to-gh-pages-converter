@@ -50,6 +50,7 @@ wp2quarto convert <wordpress-export.xml> \
 | `--github-org` | `your-org` | GitHub organisation/user for README SSH instructions |
 | `--repo` | `your-repo` | Repository name |
 | `--contact-email` | `info@example.com` | E-mail shown in the navbar |
+| `--download-media` | *(off)* | Download media attachments from the original WordPress site into `assets/images/` and rewrite image URLs in the generated content |
 
 ## Generated Structure
 

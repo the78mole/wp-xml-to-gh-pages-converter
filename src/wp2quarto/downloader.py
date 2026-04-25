@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -41,7 +42,7 @@ def download_attachments(
             with urllib.request.urlopen(url) as response:  # noqa: S310
                 dest.write_bytes(response.read())
             url_map[url] = filename
-        except Exception as exc:  # noqa: BLE001
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError) as exc:
             if console:
                 console.print(f"[yellow]⚠ Skipped {url}: {exc}[/]")
 

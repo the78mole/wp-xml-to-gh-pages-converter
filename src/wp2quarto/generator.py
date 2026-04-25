@@ -264,9 +264,10 @@ def generate_site(
             _write(out / filename, DATENSCHUTZ_QMD)
         else:
             content_html = rewrite_media_urls(page["content_html"], _url_map_for_depth(0))
+            excerpt_html = rewrite_media_urls(page["excerpt_html"], _url_map_for_depth(0))
             md_body = convert_html_to_markdown(content_html)
             fm: dict[str, Any] = {"title": page["title"]}
-            description = make_description(page["excerpt_html"], content_html)
+            description = make_description(excerpt_html, content_html)
             if description:
                 fm["description"] = description
             if filename == "index.qmd":
@@ -318,7 +319,8 @@ def generate_site(
             # Rewrite media URLs before generating description and body so
             # both consistently use local paths.
             content_html = rewrite_media_urls(post["content_html"], _url_map_for_depth(3))
-            description = make_description(post["excerpt_html"], content_html)
+            excerpt_html = rewrite_media_urls(post["excerpt_html"], _url_map_for_depth(3))
+            description = make_description(excerpt_html, content_html)
             fm = {
                 "title": post["title"],
                 "date": post["date"],
